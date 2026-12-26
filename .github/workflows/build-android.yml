@@ -31,28 +31,22 @@ jobs:
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.strongneo.manager
 
-      - name: Set Android compile SDK to 36 for all modules
+      - name: Set app compile SDK to 36
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          app_gradle = Path("android/app/build.gradle.kts")
-          lines = app_gradle.read_text().splitlines()
+          gradle_file = Path("android/app/build.gradle.kts")
+          lines = gradle_file.read_text().splitlines()
           indexes = [i for i, line in enumerate(lines) if line.strip().startswith("compileSdk")]
           if len(indexes) != 1:
               raise SystemExit(f"Expected one app compileSdk line, found {len(indexes)}")
           i = indexes[0]
           indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
           lines[i] = indent + "compileSdk = 36"
-          app_gradle.write_text("\n".join(lines) + "\n")
-
-          root_gradle = Path("android/build.gradle.kts")
-          root_text = root_gradle.read_text()
-          marker = "subprojects {\n    afterEvaluate {\n        (extensions.findByName(\"android\") as? com.android.build.gradle.BaseExtension)?.compileSdkVersion(36)\n    }\n}"
-          if marker not in root_text:
-              root_gradle.write_text(root_text.rstrip() + "\n\n" + marker + "\n")
-          print("Configured app and Android plugin modules to compile against API 36.")
+          gradle_file.write_text("\n".join(lines) + "\n")
+          print("App compileSdk set to 36")
           PY
 
       - name: Add camera permission
@@ -71,6 +65,31 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Set Android plugin compile SDK to 36
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          changed = []
+          if cache.exists():
+              for gradle in cache.glob("*/android/build.gradle*"):
+                  original = gradle.read_text()
+                  updated = re.sub(
+                      r"(compileSdk(?:Version)?\s*[= ]\s*)34\b",
+                      r"\g<1>36",
+                      original
+                  )
+                  if updated != original:
+                      gradle.write_text(updated)
+                      changed.append(str(gradle))
+          print(f"Updated {len(changed)} Android plugin Gradle files to compile SDK 36")
+          for path in changed:
+              print(path)
+          PY
 
       - name: Analyze
         run: flutter analyze lib --no-fatal-infos
