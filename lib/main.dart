@@ -410,12 +410,15 @@ class _ScanPageState extends State<ScanPage>{
       }
       setState(()=>readingImage=true);
       await scanner.stop();
-      final found=await scanner.analyzeImage(path);
+      final capture=await scanner.analyzeImage(path);
       if(!mounted)return;
-      if(!found){
+      if(capture==null || capture.barcodes.isEmpty || capture.barcodes.first.rawValue==null){
         setState(()=>readingImage=false);
         await scanner.start();
+        if(!mounted)return;
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم يتم العثور على QR واضح في الصورة. جرّب صورة أوضح وقصّ الرمز وحده.')));
+      } else {
+        handleCapture(capture);
       }
     } catch(e) {
       if(mounted){
