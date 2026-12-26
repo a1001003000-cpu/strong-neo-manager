@@ -30,7 +30,7 @@ class Client {
   Client({required this.id, required this.name, required this.phone, required this.service,
     required this.username, required this.password, required this.notes, required this.amount,
     required this.paid, required this.start, required this.end, this.active = true});
-  double get debt => (amount - paid).clamp(0, double.infinity);
+  double get debt => (amount - paid).clamp(0, double.infinity).toDouble();
   Map<String,dynamic> toJson() => {'id':id,'name':name,'phone':phone,'service':service,
     'username':username,'password':password,'notes':notes,'amount':amount,'paid':paid,
     'start':start.toIso8601String(),'end':end.toIso8601String(),'active':active};
@@ -91,7 +91,7 @@ class _StrongNeoAppState extends State<StrongNeoApp> {
   @override Widget build(BuildContext context) {
     if (!loaded) return const MaterialApp(home: Scaffold(body: Center(child:CircularProgressIndicator())));
     final pages = [
-      Dashboard(clients:clients, onAdd:()=>openForm(), onSelect:(c)=>openDetails(c)),
+      Dashboard(clients:clients, onAdd:()=>openForm(), onSelect:(c)=>openDetails(c), onScan:scanQr),
       ClientsPage(clients:clients, onAdd:()=>openForm(), onSelect:openDetails),
       FinancePage(clients:clients),
       SettingsPage(onExport:exportBackup, onImport:importBackup),
@@ -113,7 +113,7 @@ class _StrongNeoAppState extends State<StrongNeoApp> {
             NavigationDestination(icon:Icon(Icons.settings_outlined),selectedIcon:Icon(Icons.settings),label:'الإعدادات')])
       )));
   }
-  Future<void> openForm([Client? c, Map<String,String>? qr]) async {
+  Future<void> scanQr() async {\n    final data = await Navigator.push<Map<String,String>>(context, MaterialPageRoute(builder: (_) => const ScanPage()));\n    if (data != null && mounted) await openForm(null, data);\n  }\n  Future<void> openForm([Client? c, Map<String,String>? qr]) async {
     final result = await Navigator.push<Client>(context,MaterialPageRoute(builder:(_)=>ClientForm(existing:c, qrData:qr)));
     if (result != null) await upsert(result);
   }
@@ -123,8 +123,8 @@ class _StrongNeoAppState extends State<StrongNeoApp> {
 }
 
 class Dashboard extends StatelessWidget {
-  final List<Client> clients; final VoidCallback onAdd; final ValueChanged<Client> onSelect;
-  const Dashboard({super.key,required this.clients,required this.onAdd,required this.onSelect});
+  final List<Client> clients; final VoidCallback onAdd,onScan; final ValueChanged<Client> onSelect;
+  const Dashboard({super.key,required this.clients,required this.onAdd,required this.onSelect,required this.onScan});
   @override Widget build(BuildContext context) {
     final now=DateTime.now(); final active=clients.where((c)=>c.active && c.end.isAfter(now)).length;
     final expired=clients.where((c)=>!c.end.isAfter(now)).length;
@@ -137,7 +137,7 @@ class Dashboard extends StatelessWidget {
           const Text('أهلاً بك 👋',style:TextStyle(color:Colors.white70)),
           const SizedBox(height:7),const Text('إدارة اشتراكاتك بكل سهولة',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold)),
           const SizedBox(height:18),Row(children:[Expanded(child:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add),label:const Text('عميل جديد'))),
-            const SizedBox(width:10),Expanded(child:OutlinedButton.icon(style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white54)),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ScanPage())),icon:const Icon(Icons.qr_code_scanner),label:const Text('قراءة QR')))])
+            const SizedBox(width:10),Expanded(child:OutlinedButton.icon(style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white54)),onPressed:onScan,icon:const Icon(Icons.qr_code_scanner),label:const Text('قراءة QR')))])
         ])),
       const SizedBox(height:16),
       GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:1.65,
@@ -239,9 +239,9 @@ class ScanPage extends StatefulWidget {const ScanPage({super.key});@override Sta
 class _ScanPageState extends State<ScanPage>{
   bool done=false;
   @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('قراءة رمز QR')),
-    body:Stack(children:[MobileScanner(onDetect:(capture){if(done)return;final raw=capture.barcodes.firstOrNull?.rawValue;if(raw==null)return;done=true;final data=<String,String>{};
+    body:Stack(children:[MobileScanner(onDetect:(capture){if(done)return;final raw=capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;if(raw==null)return;done=true;final data=<String,String>{};
       try{final decoded=jsonDecode(raw);if(decoded is Map){decoded.forEach((k,v)=>data[k.toString()]=v.toString());}else{data['username']=raw;}}catch(_){for(final part in raw.split(RegExp(r'[\n;&]'))){final p=part.split(RegExp(r'[:=]'));if(p.length>=2)data[p.first.trim().toLowerCase()]=p.sublist(1).join(':').trim();}if(data.isEmpty)data['username']=raw;}
-      Navigator.pop(context);Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ClientForm(qrData:data)));}),const Align(alignment:Alignment.bottomCenter,child:Padding(padding:EdgeInsets.all(24),child:Text('وجّه الكاميرا نحو رمز QR للاشتراك',style:TextStyle(color:Colors.white,fontSize:16))))])));
+      Navigator.pop(context,data);}),const Align(alignment:Alignment.bottomCenter,child:Padding(padding:EdgeInsets.all(24),child:Text('وجّه الكاميرا نحو رمز QR للاشتراك',style:TextStyle(color:Colors.white,fontSize:16))))])));
 }
 class ClientDetails extends StatelessWidget {
   final Client client; final VoidCallback onEdit,onDelete;
