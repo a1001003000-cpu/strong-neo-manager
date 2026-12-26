@@ -16,6 +16,7 @@ const navy = Color(0xFF101B35);
 const blue = Color(0xFF315CF5);
 const green = Color(0xFF18A77A);
 final money = NumberFormat('#,##0.##', 'en_US');
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String dateText(DateTime? d) => d == null ? '—' : DateFormat('yyyy/MM/dd').format(d);
 DateTime? parseDate(String? s) => s == null ? null : DateTime.tryParse(s);
 
@@ -98,7 +99,7 @@ class _StrongNeoAppState extends State<StrongNeoApp> {
       FinancePage(clients:clients),
       SettingsPage(onExport:exportBackup, onImport:importBackup),
     ];
-    return MaterialApp(debugShowCheckedModeBanner:false, title:'Strong Neo Manager',
+    return MaterialApp(navigatorKey: appNavigatorKey, debugShowCheckedModeBanner:false, title:'Strong Neo Manager',
       theme:ThemeData(useMaterial3:true, colorScheme:ColorScheme.fromSeed(seedColor:blue, brightness:Brightness.light),
         scaffoldBackgroundColor:const Color(0xFFF5F7FC), appBarTheme:const AppBarTheme(backgroundColor:Colors.white, foregroundColor:navy, centerTitle:false),
         inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:const Color(0xFFF5F7FC),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
@@ -116,18 +117,17 @@ class _StrongNeoAppState extends State<StrongNeoApp> {
       )));
   }
   Future<void> scanQr() async {
-    final data = await Navigator.push<Map<String,String>>(
-      context,
+    final data = await appNavigatorKey.currentState!.push<Map<String,String>>(
       MaterialPageRoute(builder: (_) => const ScanPage()),
     );
     if (data != null && mounted) await openForm(null, data);
   }
   Future<void> openForm([Client? c, Map<String,String>? qr]) async {
-    final result = await Navigator.push<Client>(context,MaterialPageRoute(builder:(_)=>ClientForm(existing:c, qrData:qr)));
+    final result = await appNavigatorKey.currentState!.push<Client>(MaterialPageRoute(builder:(_)=>ClientForm(existing:c, qrData:qr)));
     if (result != null) await upsert(result);
   }
   Future<void> openDetails(Client c) async {
-    await Navigator.push(context,MaterialPageRoute(builder:(_)=>ClientDetails(client:c,onEdit:()=>openForm(c),onDelete:()async{await remove(c); if(mounted) Navigator.pop(context); })));
+    await appNavigatorKey.currentState!.push(MaterialPageRoute(builder:(_)=>ClientDetails(client:c,onEdit:()=>openForm(c),onDelete:()async{await remove(c); if(mounted) appNavigatorKey.currentState?.pop(); })));
   }
 }
 
