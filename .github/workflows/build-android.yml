@@ -30,13 +30,13 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path('android/app/build.gradle.kts')
-          s = p.read_text()
-          s, count = re.subn(r'compileSdk\\s*=\\s*[^\\n]+', 'compileSdk = 36', s, count=1)
-          if count != 1:
-              raise SystemExit('Could not locate compileSdk in android/app/build.gradle.kts')
-          p.write_text(s)
+          lines = p.read_text().splitlines()
+          indexes = [i for i, line in enumerate(lines) if line.strip().startswith('compileSdk =')]
+          if len(indexes) != 1:
+              raise SystemExit(f'Expected one compileSdk setting, found {len(indexes)}')
+          lines[indexes[0]] = '    compileSdk = 36'
+          p.write_text('\\n'.join(lines) + '\\n')
           PY
       - name: Add camera permission
         run: |
