@@ -26,7 +26,7 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.strongneo.manager
-      - name: Install dependencies
+      - name: Add camera permission\n        run: |\n          python3 - <<'PY'\n          from pathlib import Path\n          p = Path('android/app/src/main/AndroidManifest.xml')\n          s = p.read_text()\n          s = s.replace('<application', '    <uses-permission android:name="android.permission.CAMERA" />\\n    <application', 1)\n          p.write_text(s)\n          PY\n      - name: Install dependencies
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
