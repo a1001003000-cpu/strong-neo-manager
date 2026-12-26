@@ -20,6 +20,17 @@ final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String dateText(DateTime? d) => d == null ? '—' : DateFormat('yyyy/MM/dd').format(d);
 DateTime? parseDate(String? s) => s == null ? null : DateTime.tryParse(s);
 
+// WhatsApp wa.me requires an international number without the leading plus.
+// Convert Jordanian local mobile numbers such as 079xxxxxxx to 96279xxxxxxx.
+String whatsappNumber(String value) {
+  var digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.startsWith('00')) digits = digits.substring(2);
+  if (digits.startsWith('962')) return digits;
+  if (digits.startsWith('0')) return '962${digits.substring(1)}';
+  if (digits.startsWith('7') && digits.length == 9) return '962$digits';
+  return digits;
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const StrongNeoApp());
@@ -449,7 +460,7 @@ class ClientDetails extends StatelessWidget {
       detail('تاريخ البداية',dateText(client.start)),detail('تاريخ الانتهاء',dateText(client.end)),
       detail('قيمة الاشتراك','${money.format(client.amount)} د.أ'),detail('المدفوع','${money.format(client.paid)} د.أ'),detail('المتبقي','${money.format(client.debt)} د.أ'),detail('ملاحظات',client.notes.isEmpty?'—':client.notes),
       const SizedBox(height:12),QrImageView(data:jsonEncode({'name':client.name,'phone':client.phone,'service':client.service,'username':client.username,'password':client.password}),size:170),
-      OutlinedButton.icon(onPressed:()async{final msg='مرحباً ${client.name}، نذكّرك بأن اشتراك ${client.service} ينتهي بتاريخ ${dateText(client.end)}. للتجديد يرجى التواصل معنا.';final uri=Uri.parse('https://wa.me/${client.phone.replaceAll(RegExp(r'[^0-9]'),'')}?text=${Uri.encodeComponent(msg)}');await launchUrl(uri,mode:LaunchMode.externalApplication);},icon:const Icon(Icons.chat),label:const Text('إرسال تذكير عبر واتساب')),
+      OutlinedButton.icon(onPressed:()async{final msg='مرحباً ${client.name}، نذكّرك بأن اشتراك ${client.service} ينتهي بتاريخ ${dateText(client.end)}. للتجديد يرجى التواصل معنا.';final uri=Uri.parse('https://wa.me/${whatsappNumber(client.phone)}?text=${Uri.encodeComponent(msg)}');await launchUrl(uri,mode:LaunchMode.externalApplication);},icon:const Icon(Icons.chat),label:const Text('إرسال تذكير عبر واتساب')),
       TextButton.icon(onPressed:()=>showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('حذف العميل؟'),content:const Text('سيتم حذف بيانات العميل من هذا الجهاز.'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),FilledButton(onPressed:(){Navigator.pop(context);onDelete();},child:const Text('حذف'))])),icon:const Icon(Icons.delete_outline,color:Colors.red),label:const Text('حذف العميل',style:TextStyle(color:Colors.red)))
     ])));
   Widget detail(String k,String v)=>Card(color:Colors.white,elevation:0,child:ListTile(title:Text(k,style:const TextStyle(color:Colors.black54,fontSize:12)),subtitle:SelectableText(v,style:const TextStyle(fontWeight:FontWeight.w600))));
