@@ -26,6 +26,18 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.strongneo.manager
+      - name: Set Android compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/build.gradle.kts')
+          s = p.read_text()
+          s, count = re.subn(r'compileSdk\\s*=\\s*[^\\n]+', 'compileSdk = 36', s, count=1)
+          if count != 1:
+              raise SystemExit('Could not locate compileSdk in android/app/build.gradle.kts')
+          p.write_text(s)
+          PY
       - name: Add camera permission
         run: |
           python3 - <<'PY'
