@@ -406,7 +406,7 @@ class _ScanPageState extends State<ScanPage>{
         'user':'username','login':'username','userid':'username','account':'username',
         'pass':'password','pwd':'password','pin':'password',
         'customer':'name','customername':'name','fullname':'name',
-        'mobile':'phone','telephone':'phone',
+        'mobile':'phone','phonenumber':'phone','telephone':'phone',
         'package':'service','product':'service'
       };
       final normalized = aliases[k] ?? k;
