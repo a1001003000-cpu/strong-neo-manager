@@ -30,28 +30,22 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          candidates = [
-              Path('android/app/build.gradle.kts'),
-              Path('android/app/build.gradle'),
-          ]
-          changed = False
-          for p in candidates:
-              if not p.exists():
-                  continue
-              s = p.read_text()
-              updated, count = re.subn(
-                  r'(?m)^([ \\t]*)(?:compileSdk(?:Version)?)[ \\t]*(?:=)?[ \\t]*[^\\r\\n]+',
-                  lambda m: m.group(1) + ('compileSdk = 36' if p.suffix == '.kts' else 'compileSdkVersion 36'),
-                  s,
-              )
-              if count:
-                  p.write_text(updated)
-                  print(f'Updated {p}: compile SDK set to 36')
-                  changed = True
-                  print(''.join(line for line in updated.splitlines(True) if 'compileSdk' in line))
-          if not changed:
-              raise SystemExit('Could not find a compileSdk setting in generated Android app Gradle files')
+
+          p = Path('android/app/build.gradle.kts')
+          if not p.exists():
+              raise SystemExit('Android Gradle Kotlin file was not generated')
+
+          lines = p.read_text().splitlines()
+          matches = [i for i, line in enumerate(lines) if line.strip().startswith('compileSdk')]
+          if len(matches) != 1:
+              raise SystemExit(f'Expected one compileSdk line, found {len(matches)}')
+
+          i = matches[0]
+          indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+          lines[i] = indent + 'compileSdk = 36'
+          p.write_text('\n'.join(lines) + '\n')
+          print('Verified Android compile SDK setting:')
+          print(lines[i])
           PY
       - name: Add camera permission
         run: |
