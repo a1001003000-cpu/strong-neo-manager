@@ -30,25 +30,21 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           p = Path('android/app/build.gradle.kts')
           if not p.exists():
               raise SystemExit('Android Gradle Kotlin file was not generated')
 
-          content = p.read_text()
-          content, count = re.subn(
-              r'(?m)^([ \\t]*)compileSdk\\s*=.*
-              r'\1compileSdk = 36',
-              content
-          )
-          if count != 1:
-              raise SystemExit(f'Expected exactly one compileSdk assignment, found {count}')
+          lines = p.read_text().splitlines()
+          matches = [i for i, line in enumerate(lines) if line.strip().startswith('compileSdk')]
+          if len(matches) != 1:
+              raise SystemExit(f'Expected exactly one compileSdk assignment, found {len(matches)}')
 
-          p.write_text(content)
-          for line in content.splitlines():
-              if 'compileSdk' in line:
-                  print('Verified:', line)
+          i = matches[0]
+          indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+          lines[i] = indent + 'compileSdk = 36'
+          p.write_text('\\n'.join(lines) + '\\n')
+          print('Verified:', lines[i])
           PY
       - name: Add camera permission
         run: |
