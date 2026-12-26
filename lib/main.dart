@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -101,7 +102,7 @@ class _StrongNeoAppState extends State<StrongNeoApp> {
       theme:ThemeData(useMaterial3:true, colorScheme:ColorScheme.fromSeed(seedColor:blue, brightness:Brightness.light),
         scaffoldBackgroundColor:const Color(0xFFF5F7FC), appBarTheme:const AppBarTheme(backgroundColor:Colors.white, foregroundColor:navy, centerTitle:false),
         inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:const Color(0xFFF5F7FC),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
-      home:Directionality(textDirection:TextDirection.rtl, child:Scaffold(
+      home:Directionality(textDirection:ui.TextDirection.rtl, child:Scaffold(
         appBar:AppBar(title:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('STRONG 8K  •  NEO 4K PRO',style:TextStyle(fontWeight:FontWeight.w900,fontSize:17)),
           Text('إدارة الاشتراكات والعملاء',style:TextStyle(fontSize:11,color:Colors.black54))])),
@@ -214,39 +215,171 @@ class FinancePage extends StatelessWidget {
   }
 }
 class ClientForm extends StatefulWidget {
-  final Client? existing; final Map<String,String>? qrData;
-  const ClientForm({super.key,this.existing,this.qrData});
-  @override State<ClientForm> createState()=>_ClientFormState();
+  final Client? existing;
+  final Map<String, String>? qrData;
+  const ClientForm({super.key, this.existing, this.qrData});
+
+  @override
+  State<ClientForm> createState() => _ClientFormState();
 }
-class _ClientFormState extends State<ClientForm>{
-  final form=GlobalKey<FormState>();
-  late final TextEditingController name,phone,user,pass,amount,paid,notes;
-  String service='STRONG 8K'; late DateTime start,end;
-  @override void initState(){super.initState();final c=widget.existing;final q=widget.qrData??{};
-    name=TextEditingController(text:c?.name??q['name']??'');phone=TextEditingController(text:c?.phone??'');
-    user=TextEditingController(text:c?.username??q['username']??q['user']??'');pass=TextEditingController(text:c?.password??q['password']??'');
-    amount=TextEditingController(text:c==null?'':c.amount.toString());paid=TextEditingController(text:c==null?'':c.paid.toString());
-    notes=TextEditingController(text:c?.notes??'');service=c?.service??q['service']??'STRONG 8K';start=c?.start??DateTime.now();end=c?.end??DateTime.now().add(const Duration(days:30));}
-  @override void dispose(){for(final x in [name,phone,user,pass,amount,paid,notes]){x.dispose();}super.dispose();}
-  Future<void> pick(bool isStart)async{final d=await showDatePicker(context:context,initialDate:isStart?start:end,firstDate:DateTime(2020),lastDate:DateTime(2100));if(d!=null)setState(()=>isStart?start=d:end=d);}
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(widget.existing==null?'إضافة عميل':'تعديل بيانات العميل')),
-    body:Form(key:form,child:ListView(padding:const EdgeInsets.all(16),children:[
-      DropdownButtonFormField<String>(value:service,decoration:const InputDecoration(labelText:'الخدمة'),items:['STRONG 8K','NEO 4K PRO'].map((s)=>DropdownMenuItem(value:s,child:Text(s))).toList(),onChanged:(v)=>setState(()=>service=v!)),
-      const SizedBox(height:10),field(name,'اسم العميل',required:true),field(phone,'رقم الهاتف',required:true,type:TextInputType.phone),
-      field(user,'اسم المستخدم / بيانات الاشتراك'),field(pass,'كلمة المرور'),
-      Row(children:[Expanded(child:field(amount,'قيمة الاشتراك (د.أ)',type:TextInputType.number)),const SizedBox(width:8),Expanded(child:field(paid,'المبلغ المدفوع',type:TextInputType.number))]),
-      Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>pick(true),icon:const Icon(Icons.calendar_today),label:Text('البداية: ${dateText(start)}'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>pick(false),icon:const Icon(Icons.event),label:Text('الانتهاء: ${dateText(end)}')))]),
-      field(notes,'ملاحظات',lines:3),const SizedBox(height:18),
-      FilledButton(onPressed:(){if(!form.currentState!.validate())return;if(end.isBefore(start)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تاريخ الانتهاء يجب أن يكون بعد البداية')));return;}
-        Navigator.pop(context,Client(id:widget.existing?.id??DateTime.now().microsecondsSinceEpoch.toString(),name:name.text.trim(),phone:phone.text.trim(),service:service,username:user.text.trim(),password:pass.text,notes:notes.text.trim(),amount:double.tryParse(amount.text)??0,paid:double.tryParse(paid.text)??0,start:start,end:end,active:true));},child:const Text('حفظ بيانات العميل'))
-    ]))));
+
+class _ClientFormState extends State<ClientForm> {
+  final form = GlobalKey<FormState>();
+  late final TextEditingController name, phone, user, pass, amount, paid, notes;
+  String service = 'STRONG 8K';
+  late DateTime start, end;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.existing;
+    final q = widget.qrData ?? {};
+    name = TextEditingController(text: c?.name ?? q['name'] ?? '');
+    phone = TextEditingController(text: c?.phone ?? '');
+    user = TextEditingController(text: c?.username ?? q['username'] ?? q['user'] ?? '');
+    pass = TextEditingController(text: c?.password ?? q['password'] ?? '');
+    amount = TextEditingController(text: c == null ? '' : c.amount.toString());
+    paid = TextEditingController(text: c == null ? '' : c.paid.toString());
+    notes = TextEditingController(text: c?.notes ?? '');
+    service = c?.service ?? q['service'] ?? 'STRONG 8K';
+    start = c?.start ?? DateTime.now();
+    end = c?.end ?? DateTime.now().add(const Duration(days: 30));
   }
-  Widget field(TextEditingController c,String label,{bool required=false,TextInputType type=TextInputType.text,int lines=1})=>Padding(padding:const EdgeInsets.only(bottom:10),child:TextFormField(controller:c,keyboardType:type,maxLines:lines,validator:required?(v)=>v==null||v.trim().isEmpty?'هذا الحقل مطلوب':null:null,decoration:InputDecoration(labelText:label)));
+
+  @override
+  void dispose() {
+    for (final x in [name, phone, user, pass, amount, paid, notes]) {
+      x.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> pick(bool isStart) async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: isStart ? start : end,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (d != null) setState(() => isStart ? start = d : end = d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: ui.TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.existing == null ? 'إضافة عميل' : 'تعديل بيانات العميل'),
+        ),
+        body: Form(
+          key: form,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: service,
+                decoration: const InputDecoration(labelText: 'الخدمة'),
+                items: ['STRONG 8K', 'NEO 4K PRO']
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .toList(),
+                onChanged: (v) => setState(() => service = v!),
+              ),
+              const SizedBox(height: 10),
+              field(name, 'اسم العميل', required: true),
+              field(phone, 'رقم الهاتف', required: true, type: TextInputType.phone),
+              field(user, 'اسم المستخدم / بيانات الاشتراك'),
+              field(pass, 'كلمة المرور'),
+              Row(
+                children: [
+                  Expanded(child: field(amount, 'قيمة الاشتراك (د.أ)', type: TextInputType.number)),
+                  const SizedBox(width: 8),
+                  Expanded(child: field(paid, 'المبلغ المدفوع', type: TextInputType.number)),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => pick(true),
+                      icon: const Icon(Icons.calendar_today),
+                      label: Text('البداية: ${dateText(start)}'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => pick(false),
+                      icon: const Icon(Icons.event),
+                      label: Text('الانتهاء: ${dateText(end)}'),
+                    ),
+                  ),
+                ],
+              ),
+              field(notes, 'ملاحظات', lines: 3),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: () {
+                  if (!form.currentState!.validate()) return;
+                  if (end.isBefore(start)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('تاريخ الانتهاء يجب أن يكون بعد البداية')),
+                    );
+                    return;
+                  }
+                  Navigator.pop(
+                    context,
+                    Client(
+                      id: widget.existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+                      name: name.text.trim(),
+                      phone: phone.text.trim(),
+                      service: service,
+                      username: user.text.trim(),
+                      password: pass.text,
+                      notes: notes.text.trim(),
+                      amount: double.tryParse(amount.text) ?? 0,
+                      paid: double.tryParse(paid.text) ?? 0,
+                      start: start,
+                      end: end,
+                      active: true,
+                    ),
+                  );
+                },
+                child: const Text('حفظ بيانات العميل'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget field(
+    TextEditingController controller,
+    String label, {
+    bool required = false,
+    TextInputType type = TextInputType.text,
+    int lines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: type,
+        maxLines: lines,
+        validator: required
+            ? (v) => v == null || v.trim().isEmpty ? 'هذا الحقل مطلوب' : null
+            : null,
+        decoration: InputDecoration(labelText: label),
+      ),
+    );
+  }
 }
+
 class ScanPage extends StatefulWidget {const ScanPage({super.key});@override State<ScanPage> createState()=>_ScanPageState();}
 class _ScanPageState extends State<ScanPage>{
   bool done=false;
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('قراءة رمز QR')),
+  @override Widget build(BuildContext context)=>Directionality(textDirection:ui.TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('قراءة رمز QR')),
     body:Stack(children:[MobileScanner(onDetect:(capture){if(done)return;final raw=capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;if(raw==null)return;done=true;final data=<String,String>{};
       try{final decoded=jsonDecode(raw);if(decoded is Map){decoded.forEach((k,v)=>data[k.toString()]=v.toString());}else{data['username']=raw;}}catch(_){for(final part in raw.split(RegExp(r'[\n;&]'))){final p=part.split(RegExp(r'[:=]'));if(p.length>=2)data[p.first.trim().toLowerCase()]=p.sublist(1).join(':').trim();}if(data.isEmpty)data['username']=raw;}
       Navigator.pop(context,data);}),const Align(alignment:Alignment.bottomCenter,child:Padding(padding:EdgeInsets.all(24),child:Text('وجّه الكاميرا نحو رمز QR للاشتراك',style:TextStyle(color:Colors.white,fontSize:16))))])));
@@ -254,7 +387,7 @@ class _ScanPageState extends State<ScanPage>{
 class ClientDetails extends StatelessWidget {
   final Client client; final VoidCallback onEdit,onDelete;
   const ClientDetails({super.key,required this.client,required this.onEdit,required this.onDelete});
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('ملف العميل'),actions:[IconButton(onPressed:onEdit,icon:const Icon(Icons.edit))]),
+  @override Widget build(BuildContext context)=>Directionality(textDirection:ui.TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('ملف العميل'),actions:[IconButton(onPressed:onEdit,icon:const Icon(Icons.edit))]),
     body:ListView(padding:const EdgeInsets.all(16),children:[
       Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(18)),child:Column(children:[
         const Icon(Icons.account_circle,size:55,color:Colors.white),Text(client.name,style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.bold)),
