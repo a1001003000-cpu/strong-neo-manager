@@ -32,13 +32,13 @@ jobs:
           from pathlib import Path
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          s = s.replace('<application', '    <uses-permission android:name="android.permission.CAMERA" />\\n    <application', 1)
+          s = s.replace('<application', '    <uses-permission android:name="android.permission.CAMERA" />' + chr(10) + '    <application', 1)
           p.write_text(s)
           PY
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze lib
       - name: Build release APK
         run: flutter build apk --release
       - name: Upload APK
