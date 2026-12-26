@@ -114,7 +114,14 @@ class _StrongNeoAppState extends State<StrongNeoApp> {
             NavigationDestination(icon:Icon(Icons.settings_outlined),selectedIcon:Icon(Icons.settings),label:'الإعدادات')])
       )));
   }
-  Future<void> scanQr() async {\n    final data = await Navigator.push<Map<String,String>>(context, MaterialPageRoute(builder: (_) => const ScanPage()));\n    if (data != null && mounted) await openForm(null, data);\n  }\n  Future<void> openForm([Client? c, Map<String,String>? qr]) async {
+  Future<void> scanQr() async {
+    final data = await Navigator.push<Map<String,String>>(
+      context,
+      MaterialPageRoute(builder: (_) => const ScanPage()),
+    );
+    if (data != null && mounted) await openForm(null, data);
+  }
+  Future<void> openForm([Client? c, Map<String,String>? qr]) async {
     final result = await Navigator.push<Client>(context,MaterialPageRoute(builder:(_)=>ClientForm(existing:c, qrData:qr)));
     if (result != null) await upsert(result);
   }
