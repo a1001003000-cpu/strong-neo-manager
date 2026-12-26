@@ -23,11 +23,13 @@ DateTime? parseDate(String? s) => s == null ? null : DateTime.tryParse(s);
 // WhatsApp wa.me requires an international number without the leading plus.
 // Convert Jordanian local mobile numbers such as 079xxxxxxx to 96279xxxxxxx.
 String whatsappNumber(String value) {
+  // Accept 079..., 96279..., +96279..., and 0096279...
   var digits = value.replaceAll(RegExp(r'[^0-9]'), '');
   if (digits.startsWith('00')) digits = digits.substring(2);
-  if (digits.startsWith('962')) return digits;
-  if (digits.startsWith('0')) return '962${digits.substring(1)}';
-  if (digits.startsWith('7') && digits.length == 9) return '962$digits';
+  if (digits.startsWith('962')) digits = digits.substring(3);
+  if (digits.startsWith('0')) digits = digits.substring(1);
+  if (digits.length == 9 && digits.startsWith('7')) return '962$digits';
+  // Preserve other international numbers instead of guessing their country.
   return digits;
 }
 
@@ -397,17 +399,46 @@ class _ScanPageState extends State<ScanPage>{
     if(raw==null || raw.isEmpty)return;
     done=true;
     final data=<String,String>{};
-    try{
-      final decoded=jsonDecode(raw);
-      if(decoded is Map){decoded.forEach((k,v){if(v!=null)data[k.toString()]=v.toString();});}
-      else{data['username']=raw;}
-    }catch(_){
-      for(final part in raw.split(RegExp(r'[\n;&]'))){
-        final p=part.split(RegExp(r'[:=]'));
-        if(p.length>=2)data[p.first.trim().toLowerCase()]=p.sublist(1).join(':').trim();
+    void addPair(String key, dynamic value) {
+      if (value == null) return;
+      final k = key.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+      const aliases = <String, String>{
+        'user':'username','login':'username','userid':'username','account':'username',
+        'pass':'password','pwd':'password','pin':'password',
+        'customer':'name','customername':'name','fullname':'name',
+        'mobile':'phone','telephone':'phone',
+        'package':'service','product':'service'
+      };
+      final normalized = aliases[k] ?? k;
+      if (['name','phone','service','username','password'].contains(normalized)) {
+        data[normalized] = value.toString().trim();
       }
-      if(data.isEmpty)data['username']=raw;
     }
+    try {
+      final decoded=jsonDecode(raw);
+      if(decoded is Map) {
+        decoded.forEach((k,v) {
+          if (v is Map) {
+            v.forEach((nestedKey,nestedValue) => addPair(nestedKey.toString(), nestedValue));
+          } else {
+            addPair(k.toString(),v);
+          }
+        });
+      } else if(decoded is String) {
+        addPair('username', decoded);
+      }
+    } catch (_) {
+      // Support provider URLs such as get.php?username=...&password=...
+      final uri = Uri.tryParse(raw);
+      if (uri != null && uri.hasQuery) {
+        uri.queryParameters.forEach(addPair);
+      }
+      for (final part in raw.split(RegExp(r'[\\n;&]'))) {
+        final match = RegExp(r'^\\s*([^:=]+)\\s*[:=]\\s*(.*?)\\s*$').firstMatch(part);
+        if (match != null) addPair(match.group(1)!, match.group(2));
+      }
+    }
+    if (data.isEmpty) data['username'] = raw.trim();
     Navigator.pop(context,data);
   }
   Future<void> chooseQrImage() async {
