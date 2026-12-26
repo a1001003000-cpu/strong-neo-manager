@@ -378,11 +378,61 @@ class _ClientFormState extends State<ClientForm> {
 
 class ScanPage extends StatefulWidget {const ScanPage({super.key});@override State<ScanPage> createState()=>_ScanPageState();}
 class _ScanPageState extends State<ScanPage>{
-  bool done=false;
-  @override Widget build(BuildContext context)=>Directionality(textDirection:ui.TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('قراءة رمز QR')),
-    body:Stack(children:[MobileScanner(onDetect:(capture){if(done)return;final raw=capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;if(raw==null)return;done=true;final data=<String,String>{};
-      try{final decoded=jsonDecode(raw);if(decoded is Map){decoded.forEach((k,v)=>data[k.toString()]=v.toString());}else{data['username']=raw;}}catch(_){for(final part in raw.split(RegExp(r'[\n;&]'))){final p=part.split(RegExp(r'[:=]'));if(p.length>=2)data[p.first.trim().toLowerCase()]=p.sublist(1).join(':').trim();}if(data.isEmpty)data['username']=raw;}
-      Navigator.pop(context,data);}),const Align(alignment:Alignment.bottomCenter,child:Padding(padding:EdgeInsets.all(24),child:Text('وجّه الكاميرا نحو رمز QR للاشتراك',style:TextStyle(color:Colors.white,fontSize:16))))])));
+  final MobileScannerController scanner = MobileScannerController();
+  bool done=false, readingImage=false;
+  void handleCapture(BarcodeCapture capture){
+    if(done)return;
+    final raw=capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;
+    if(raw==null || raw.isEmpty)return;
+    done=true;
+    final data=<String,String>{};
+    try{
+      final decoded=jsonDecode(raw);
+      if(decoded is Map){decoded.forEach((k,v){if(v!=null)data[k.toString()]=v.toString();});}
+      else{data['username']=raw;}
+    }catch(_){
+      for(final part in raw.split(RegExp(r'[\n;&]'))){
+        final p=part.split(RegExp(r'[:=]'));
+        if(p.length>=2)data[p.first.trim().toLowerCase()]=p.sublist(1).join(':').trim();
+      }
+      if(data.isEmpty)data['username']=raw;
+    }
+    Navigator.pop(context,data);
+  }
+  Future<void> chooseQrImage() async {
+    try {
+      final result=await FilePicker.platform.pickFiles(type:FileType.image,allowMultiple:false);
+      if(result==null)return;
+      final path=result.files.single.path;
+      if(path==null || path.isEmpty){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذّر فتح الصورة، جرّب اختيار صورة محفوظة على الجهاز')));
+        return;
+      }
+      setState(()=>readingImage=true);
+      await scanner.stop();
+      final found=await scanner.analyzeImage(path);
+      if(!mounted)return;
+      if(!found){
+        setState(()=>readingImage=false);
+        await scanner.start();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم يتم العثور على QR واضح في الصورة. جرّب صورة أوضح وقصّ الرمز وحده.')));
+      }
+    } catch(e) {
+      if(mounted){
+        setState(()=>readingImage=false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذرت قراءة الصورة: $e')));
+        try{await scanner.start();}catch(_){}
+      }
+    }
+  }
+  @override void dispose(){scanner.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Directionality(textDirection:ui.TextDirection.rtl,child:Scaffold(
+    appBar:AppBar(title:const Text('قراءة رمز QR'),actions:[IconButton(onPressed:readingImage?null:chooseQrImage,tooltip:'اختيار صورة QR من الهاتف',icon:const Icon(Icons.image_outlined))]),
+    body:Stack(children:[
+      MobileScanner(controller:scanner,onDetect:handleCapture),
+      if(readingImage)Container(color:Colors.black54,child:const Center(child:Card(child:Padding(padding:EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[CircularProgressIndicator(),SizedBox(height:12),Text('جاري قراءة صورة QR...')]))))),
+      if(!readingImage)const Align(alignment:Alignment.bottomCenter,child:Padding(padding:EdgeInsets.all(24),child:Text('وجّه الكاميرا نحو الرمز أو اضغط أيقونة الصورة بالأعلى لاختياره من الهاتف',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:16))))
+    ])));
 }
 class ClientDetails extends StatelessWidget {
   final Client client; final VoidCallback onEdit,onDelete;
