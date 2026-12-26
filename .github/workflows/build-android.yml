@@ -31,26 +31,28 @@ jobs:
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.strongneo.manager
 
-      - name: Set Android compile SDK to 36
+      - name: Set Android compile SDK to 36 for all modules
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          gradle_file = Path("android/app/build.gradle.kts")
-          if not gradle_file.exists():
-              raise SystemExit("Missing android/app/build.gradle.kts")
-
-          lines = gradle_file.read_text().splitlines()
+          app_gradle = Path("android/app/build.gradle.kts")
+          lines = app_gradle.read_text().splitlines()
           indexes = [i for i, line in enumerate(lines) if line.strip().startswith("compileSdk")]
           if len(indexes) != 1:
-              raise SystemExit(f"Expected one compileSdk line, found {len(indexes)}")
+              raise SystemExit(f"Expected one app compileSdk line, found {len(indexes)}")
+          i = indexes[0]
+          indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+          lines[i] = indent + "compileSdk = 36"
+          app_gradle.write_text("\n".join(lines) + "\n")
 
-          index = indexes[0]
-          indent = lines[index][:len(lines[index]) - len(lines[index].lstrip())]
-          lines[index] = indent + "compileSdk = 36"
-          gradle_file.write_text("\n".join(lines) + "\n")
-          print("Updated:", lines[index])
+          root_gradle = Path("android/build.gradle.kts")
+          root_text = root_gradle.read_text()
+          marker = "subprojects {\n    afterEvaluate {\n        (extensions.findByName(\"android\") as? com.android.build.gradle.BaseExtension)?.compileSdkVersion(36)\n    }\n}"
+          if marker not in root_text:
+              root_gradle.write_text(root_text.rstrip() + "\n\n" + marker + "\n")
+          print("Configured app and Android plugin modules to compile against API 36.")
           PY
 
       - name: Add camera permission
